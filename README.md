@@ -2,6 +2,21 @@
 
 下载之前先查本机：**有同版本就用，别重下。**
 
+## In English
+
+**local-package-check** — scan your machine before downloading any dependency, runtime binary or installer. It walks the usual cache locations on Windows (`%LOCALAPPDATA%`, `%APPDATA%`), Linux (`$XDG_CACHE_HOME`, fallback `~/.cache`) and macOS (`~/Library/Caches`), plus `~/Downloads` and any `--roots` you pass, then prints one verdict:
+
+- **install locally** — the same version is already on disk, no network needed
+- **version mismatch** — only other versions are present, go download
+- **none** — not found, download as usual
+
+```bash
+python localpkg.py --name electron --version 45.7.0
+# exit 0 = usable now / 1 = must download / 2 = bad usage
+```
+
+One file, Python 3.8+, no dependencies, read-only — it never deletes, moves or unpacks anything.
+
 一个小脚本解决一个很常见的麻烦——要装依赖或运行时二进制时，下载卡住半天，而本机缓存里其实早就躺着同一个版本。
 
 ## 别人怎么用（三步）
