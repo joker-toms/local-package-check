@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""本机安装包盘点（HR-39）：下载任何依赖 / 安装包之前先跑这个，别上来就下载。
+"""本机安装包盘点：下载任何依赖 / 安装包之前先跑这个，别上来就下载。
 
 用法：
   python localpkg.py --name electron                 只盘点到手有哪些包
   python localpkg.py --name electron --version 45.7.0 再比对版本，给结论
-  python localpkg.py --name electron --roots "D:\\装包"  加扫自定义目录
+  python localpkg.py --name electron --roots "D:\\packages"  加扫自定义目录
   python localpkg.py --selftest                       自测三种判定
 
 结论三档：
@@ -12,8 +12,12 @@
   版本不符 本机只有别的版本 —— 去下最新版
   没有     本机没有 —— 去下载
 
-扫描范围（存在才扫）：%LOCALAPPDATA%\\<name>\\Cache、%APPDATA%\\<name>\\Cache、
-%USERPROFILE%\\.cache\\<name>、%USERPROFILE%\\Downloads、以及 --roots 给的目录。
+跨平台扫描范围（存在才扫）：
+  Windows   %LOCALAPPDATA%\\<name>\\Cache、%LOCALAPPDATA%\\<name>-cache、
+            %LOCALAPPDATA%\\Cache\\<name>、%APPDATA%\\<name>\\Cache
+  Linux     $XDG_CACHE_HOME\\<name>（缺省 ~/.cache/<name>）
+  macOS     ~/Library/Caches/<name>、~/.cache/<name>
+  公共      ~/Downloads、~/下载，以及 --roots 给的目录
 只看安装包/压缩包，不认目录名；版本从文件名里抽第一段 x.y[.z]。
 """
 import argparse
@@ -23,7 +27,8 @@ import shutil
 import sys
 import tempfile
 
-ARCHIVE_EXT = ('.zip', '.7z', '.msi', '.exe', '.tgz', '.tar.gz', '.whl')
+ARCHIVE_EXT = ('.zip', '.7z', '.msi', '.exe', '.tgz', '.tar.gz', '.tar.xz', '.tar.bz2',
+               '.whl', '.dmg', '.pkg', '.deb', '.rpm', '.appimage')
 
 VERDICT = {
     'same': '直接装（本机已有同版本安装包，不联网）',
@@ -34,16 +39,20 @@ VERDICT = {
 
 
 def roots_for(name, extra=None):
-    lo = os.environ.get('LOCALAPPDATA', '')
-    ro = os.environ.get('APPDATA', '')
-    home = os.environ.get('USERPROFILE', '')
+    """各平台常见的包缓存与下载位置，按存在与否自行过滤。"""
+    home = os.path.expanduser('~')
     out = []
+    lo = os.environ.get('LOCALAPPDATA', '')       # Windows
+    ro = os.environ.get('APPDATA', '')            # Windows
+    xdg = os.environ.get('XDG_CACHE_HOME', '')    # Linux / BSD
     if lo:
-        out += [os.path.join(lo, name, 'Cache'), os.path.join(lo, name + '-cache'), os.path.join(lo, 'Cache', name)]
+        out += [os.path.join(lo, name, 'Cache'), os.path.join(lo, name + '-cache'),
+                os.path.join(lo, 'Cache', name)]
     if ro:
         out.append(os.path.join(ro, name, 'Cache'))
-    if home:
-        out += [os.path.join(home, '.cache', name), os.path.join(home, 'Downloads')]
+    out.append(os.path.join(xdg, name) if xdg else os.path.join(home, '.cache', name))
+    out.append(os.path.join(home, 'Library', 'Caches', name))   # macOS
+    out += [os.path.join(home, 'Downloads'), os.path.join(home, '下载')]
     out += list(extra or [])
     return out
 
@@ -131,7 +140,7 @@ def selftest():
 
 
 def main():
-    ap = argparse.ArgumentParser(description='下载前先查本机有没有现成安装包（HR-39）')
+    ap = argparse.ArgumentParser(description='下载前先查本机有没有现成安装包')
     ap.add_argument('--name', help='包名 / 软件名，例如 electron')
     ap.add_argument('--version', default='', help='想要的版本，例如 45.7.0')
     ap.add_argument('--roots', action='append', default=[], help='额外扫描目录，可多次给')
